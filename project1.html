@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Risky | Risk Assessment Tool</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;600;800&family=Fira+Code:wght@400;500&family=Playfair+Display:ital,wght@1,600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #4d4374;
+            --accent: #8c88bf;
+            --bg-bright: #f8f9fa;
+            --white: #ffffff;
+            --sidebar-w: 180px; 
+            --glass: rgba(255, 255, 255, 0.75);
+            --border: rgba(140, 136, 191, 0.2);
+            --glow: rgba(140, 136, 191, 0.4);
+            --success: #4ade80;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Plus Jakarta Sans', sans-serif; }
+        body { background-color: var(--bg-bright); color: var(--primary); height: 100vh; display: flex; overflow: hidden; }
+
+        /* --- MAGIC BACKGROUND --- */
+        #bg-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; opacity: 0.6; pointer-events: none; }
+        
+        #progress { position: fixed; top: 0; left: var(--sidebar-w); right: 0; height: 4px; background: rgba(0,0,0,0.02); z-index: 2000; }
+        #bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--primary)); width: 0%; box-shadow: 0 0 15px var(--glow); transition: width 0.4s ease; }
+
+        /* --- SIDEBAR --- */
+        nav {
+            width: var(--sidebar-w); background: var(--primary); height: 100vh; padding: 2rem 0.8rem; color: var(--white); 
+            flex-shrink: 0; z-index: 1000; display: flex; flex-direction: column; box-shadow: 10px 0 40px rgba(0,0,0,0.08);
+        }
+        .nav-header h2 { font-size: 0.5rem; letter-spacing: 2px; color: var(--accent); margin-bottom: 2.5rem; text-transform: uppercase; font-weight: 800; border-left: 3px solid var(--accent); padding-left: 8px; }
+        .nav-links { overflow-y: auto; flex-grow: 1; scrollbar-width: none; }
+        .nav-links::-webkit-scrollbar { display: none; }
+        .nav-links a {
+            display: flex; align-items: center; color: rgba(255,255,255,0.45);
+            text-decoration: none; padding: 0.6rem 0.7rem; border-radius: 10px;
+            margin-bottom: 0.3rem; font-size: 0.65rem; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer;
+        }
+        .nav-links a:hover, .nav-links a.active { color: var(--white); background: rgba(255,255,255,0.1); transform: translateX(5px); }
+        .nav-links a i { margin-right: 8px; font-size: 0.8rem; width: 16px; text-align: center; }
+
+        /* --- MAIN SCROLLER --- */
+        main { flex-grow: 1; height: 100vh; overflow-y: auto; scroll-behavior: smooth; scroll-snap-type: y mandatory; }
+        section {
+            min-height: 100vh; width: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+            padding: 3rem 4rem; 
+            display: flex; flex-direction: column; justify-content: center;
+            position: relative; opacity: 0; transform: translateY(40px); transition: 1.2s cubic-bezier(0.2, 1, 0.2, 1);
+        }
+        section.is-visible { opacity: 1; transform: translateY(0); }
+
+        /* --- PRETTIER COVER TITLE (P1) --- */
+        #p1 { padding: 0; align-items: center; background: radial-gradient(circle at center, #ffffff 0%, #f4f5f8 100%); }
+        .orbital-container { position: relative; width: 700px; height: 700px; display: flex; align-items: center; justify-content: center; }
+        .ring { position: absolute; border: 1.5px solid var(--border); border-radius: 50%; }
+        .ring-1 { width: 420px; height: 420px; animation: rotate 30s linear infinite; border-top: 3px solid var(--accent); filter: drop-shadow(0 0 10px var(--glow)); }
+        .ring-2 { width: 600px; height: 600px; animation: rotate 50s linear reverse infinite; opacity: 0.5; }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        
+        .elegant-title { position: relative; z-index: 20; text-align: center; }
+        .elegant-title .top-word { 
+            font-size: 0.8rem; letter-spacing: 12px; text-transform: uppercase; 
+            color: var(--accent); font-weight: 700; display: block; margin-bottom: -10px;
+        }
+        .elegant-title h1 { 
+            font-size: 8rem; font-weight: 800; line-height: 1; margin: 10px 0; 
+            letter-spacing: -6px; 
+            background: linear-gradient(180deg, var(--primary) 30%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 15px 30px rgba(77, 67, 116, 0.15));
+        }
+        .elegant-title .bottom-line { 
+            font-family: 'Playfair Display', serif; font-style: italic; 
+            font-size: 2.2rem; color: var(--primary); opacity: 0.8; 
+            display: block; margin-top: -15px; letter-spacing: -0.5px;
+        }
+
+        /* --- BRIEFING & SCOPE --- */
+        .problem-grid, .pillars-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; margin-top: 1rem; }
+        .problem-card, .pillar-card { background: var(--glass); backdrop-filter: blur(25px); border: 1px solid var(--border); padding: 2.5rem 2rem; border-radius: 25px; text-align: center; transition: 0.4s; position: relative; }
+        .problem-card:hover, .pillar-card:hover { transform: translateY(-10px); background: white; border-color: var(--accent); box-shadow: 0 20px 40px rgba(77,67,116,0.1); }
+        .scope-intro-card { margin-bottom: 2.5rem; text-align: center; border-left: 5px solid var(--accent); padding: 2rem 3rem; background: var(--glass); border-radius: 30px; }
+
+        /* --- ELEGANT SSDLC (P4) --- */
+        .ssdlc-container { position: relative; width: 100%; height: 600px; display: flex; align-items: center; justify-content: center; transform: scale(0.9); }
+        .orbit-path { position: absolute; width: 480px; height: 480px; border: 1px dashed var(--border); border-radius: 50%; z-index: 1; }
+        
+        .core-hub { 
+            width: 180px; height: 180px; 
+            background: linear-gradient(135deg, var(--primary), #2a2444); 
+            color: white; border-radius: 50%; 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            text-align: center; z-index: 10; border: 8px solid white;
+            box-shadow: 0 20px 50px rgba(77, 67, 116, 0.3);
+            position: relative;
+        }
+        .core-hub i { font-size: 2.5rem; margin-bottom: 10px; filter: drop-shadow(0 0 10px var(--accent)); }
+        .core-hub span { font-weight: 800; letter-spacing: 2px; font-size: 0.8rem; }
+        .core-hub::after { 
+            content: ''; position: absolute; width: 100%; height: 100%; 
+            border: 2px solid var(--accent); border-radius: 50%; 
+            animation: sonar 3s ease-out infinite; opacity: 0;
+        }
+        @keyframes sonar { 0% { transform: scale(1); opacity: 0.8; } 100% { transform: scale(1.6); opacity: 0; } }
+
+        .phase-pod { 
+            position: absolute; width: 220px; 
+            background: rgba(255, 255, 255, 0.7); 
+            backdrop-filter: blur(15px); 
+            border: 1px solid var(--border); 
+            padding: 1.2rem; border-radius: 20px; 
+            z-index: 5; transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; flex-direction: column; gap: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.03);
+        }
+        .phase-pod:hover { transform: scale(1.08); background: white; border-color: var(--accent); box-shadow: 0 20px 40px var(--glow); z-index: 20; }
+        
+        .pod-tag { font-size: 0.6rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+        .pod-tag::before { content: ''; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+        .phase-pod h4 { font-size: 1rem; color: var(--primary); font-weight: 800; }
+        .phase-pod p { font-size: 0.75rem; color: #6b7280; font-family: 'Fira Code', monospace; line-height: 1.4; }
+        .phase-pod i { position: absolute; top: 1.2rem; right: 1.2rem; font-size: 1.2rem; color: var(--accent); opacity: 0.4; }
+
+        .pod-1 { transform: translate(0, -260px); }
+        .pod-2 { transform: translate(260px, -130px); }
+        .pod-3 { transform: translate(260px, 130px); }
+        .pod-4 { transform: translate(0, 260px); }
+        .pod-5 { transform: translate(-260px, 130px); }
+        .pod-6 { transform: translate(-260px, -130px); }
+
+        /* --- SETUP (PSU) --- */
+        .setup-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 2.5rem; width: 100%; max-width: 1400px; margin: 0 auto;}
+        .setup-visual-box { display: flex; align-items: center; justify-content: center; padding: 2rem; min-height: 180px; border-radius: 25px; background: var(--glass); border: 1px solid var(--border); background-image: radial-gradient(var(--border) 1px, transparent 1px); background-size: 20px 20px; }
+        .setup-visual-container { display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 30px; width: 100%; }
+        .node-circle-setup { width: 80px; height: 80px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 0.75rem; box-shadow: 0 0 15px var(--glow); border: 2px solid var(--accent); flex-shrink: 0; }
+        .dashed-line-container { width: 120px; height: 2px; position: relative; overflow: hidden; background: rgba(140, 136, 191, 0.2); border-radius: 5px; flex-shrink: 0; }
+        .line-particle { position: absolute; width: 40px; height: 100%; top: 0; left: -50px; background: linear-gradient(90deg, transparent, var(--accent), transparent); animation: flow-particle 1.5s infinite linear; }
+        .file-icon-box { width: 65px; height: 85px; border: 2px solid var(--accent); border-radius: 3px 18px 3px 3px; background: white; animation: float-file 4s ease-in-out infinite; display: flex; align-items: center; justify-content: center; position: relative; flex-shrink: 0; }
+        .file-icon-box::before { content: ''; position: absolute; top: -2px; right: -2px; width: 18px; height: 18px; background: var(--bg-bright); border-left: 2px solid var(--accent); border-bottom: 2px solid var(--accent); border-radius: 0 0 0 8px; }
+        .req-list-box { padding: 2.5rem; background: var(--white); border-radius: 30px; border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.02); }
+        .req-item { background: var(--bg-bright); padding: 1.1rem; border-radius: 18px; margin-bottom: 1.2rem; display: flex; align-items: center; font-size: 0.9rem; font-weight: 700; color: var(--primary); }
+        .req-item i { margin-right: 20px; color: var(--accent); font-size: 1.3rem; width: 30px; text-align: center; flex-shrink: 0; }
+
+        /* --- BIG VIDEO SPLIT LAYOUT (P5-P14) --- */
+        .split-layout { display: grid; grid-template-columns: 7.5fr 1fr; gap: 2.5rem; align-items: center; width: 100%; } 
+        .video-console { background: white; padding: 12px; border-radius: 28px; box-shadow: 0 60px 100px rgba(0,0,0,0.12); border: 1px solid var(--border); width: 100%; }
+        .video-controls-dots { display: flex; gap: 6px; margin-bottom: 12px; padding-left: 5px; }
+        .dot { width: 8px; height: 8px; border-radius: 50%; }
+        .dot-r { background: #ff5f56; } .dot-y { background: #ffbd2e; } .dot-g { background: #27c93f; }
+        video { width: 100%; border-radius: 20px; background: #000; aspect-ratio: 16/9; display: block; }
+        
+        .description-card { background: var(--glass); backdrop-filter: blur(25px); border: 1px solid rgba(255,255,255,0.6); padding: 2.2rem 1.8rem; border-radius: 25px; font-size: 0.8rem; line-height: 1.6; color: var(--primary); height: fit-content; min-width: 220px; }
+        .description-card h4 { margin-bottom: 0.8rem; color: var(--accent); font-weight: 800; text-transform: uppercase; letter-spacing: 1px; font-size: 0.6rem; }
+
+        /* --- INTERACTIVE KB BUTTONS --- */
+        .kb-btn-container { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+        .kb-switch-btn {
+            background: var(--primary); color: white; border: none; padding: 12px;
+            border-radius: 15px; font-size: 0.7rem; font-weight: 800; cursor: pointer;
+            transition: 0.3s; text-transform: uppercase; letter-spacing: 1px;
+            box-shadow: 0 4px 15px rgba(77, 67, 116, 0.2);
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .kb-switch-btn:hover { background: var(--accent); transform: scale(1.03); box-shadow: 0 8px 20px var(--glow); }
+        .kb-switch-btn.active { background: white; color: var(--primary); border: 2px solid var(--primary); }
+
+        @keyframes float-file { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        @keyframes flow-particle { 0% { left: -50px; } 100% { left: 100%; } }
+        .status-dot { width: 6px; height: 6px; background: var(--success); border-radius: 50%; margin-left: auto; box-shadow: 0 0 8px var(--success); animation: pulse-status 2s infinite; }
+        @keyframes pulse-status { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        h2 { font-size: 2.8rem; color: var(--primary); margin-bottom: 1rem; font-weight: 800; letter-spacing: -1.5px; }
+        .badge { background: white; color: var(--accent); border: 1px solid var(--border); padding: 6px 15px; font-size: 0.65rem; font-weight: 800; border-radius: 50px; margin-bottom: 1.5rem; display: inline-block; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+
+        /* --- GENERIC SLIDER STYLES --- */
+        .slider-wrapper { position: relative; width: 100%; max-width: 1000px; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
+        .slider-container { width: 100%; overflow: hidden; border-radius: 35px; box-shadow: 0 40px 80px rgba(0,0,0,0.1); border: 1px solid var(--border); background: var(--white); }
+        .slider-track { display: flex; transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1); }
+        .slide-item { min-width: 100%; display: flex; flex-direction: column; }
+        .slide-img { width: 100%; height: 450px; background: #f0f0f5; overflow: hidden; position: relative; border-bottom: 1px solid var(--border); }
+        .slide-img img { width: 100%; height: 100%; object-fit: cover; }
+        .slide-content { padding: 2.5rem 3rem; background: var(--white); }
+        .slide-content h4 { font-size: 1.8rem; margin-bottom: 0.8rem; color: var(--primary); font-weight: 800; }
+        .slide-content p { font-size: 0.95rem; color: #6b7280; line-height: 1.6; }
+        
+        .nav-arrow {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 55px; height: 55px; background: var(--primary); color: white;
+            border: none; border-radius: 50%; cursor: pointer; z-index: 100;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem; transition: 0.3s; box-shadow: 0 10px 20px rgba(77, 67, 116, 0.2);
+        }
+        .nav-arrow:hover { background: var(--accent); transform: translateY(-50%) scale(1.1); box-shadow: 0 15px 30px var(--glow); }
+        .arrow-prev { left: -30px; }
+        .arrow-next { right: -30px; }
+
+        /* --- FUTURE WORK SLIDER (P15) --- */
+        #p15 .slide-item { padding: 4rem; display: grid; grid-template-columns: 1fr 2fr; gap: 3rem; align-items: center; background: radial-gradient(circle at top right, rgba(140, 136, 191, 0.05), white); }
+        #p15 .slide-icon-box { height: 300px; display: flex; align-items: center; justify-content: center; background: var(--bg-bright); border-radius: 40px; border: 1px solid var(--border); font-size: 6rem; color: var(--accent); box-shadow: inset 0 0 50px rgba(0,0,0,0.02); }
+        #p15 .slide-content { padding: 0; background: transparent; }
+        #p15 .slide-content h4 { font-size: 2.2rem; margin-bottom: 1.5rem; letter-spacing: -1px; }
+        #p15 .slide-content p { font-size: 1.1rem; line-height: 1.8; color: #4b5563; }
+
+        /* --- VIDEO ENLARGEMENT OVERRIDES --- */
+        #p5, #pkb, #pws, #p6, #p7, #p8, #p9, #p10, #p11, #p12, #p13, #p14 { padding-left: 2rem; padding-right: 2rem; }
+        #p5 .split-layout, #pkb .split-layout, #pws .split-layout, #p6 .split-layout, 
+        #p7 .split-layout, #p8 .split-layout, #p9 .split-layout, #p10 .split-layout, 
+        #p11 .split-layout, #p12 .split-layout, #p13 .split-layout, #p14 .split-layout { grid-template-columns: 9fr 1fr; }
+
+        /* --- CONCLUSION STYLING --- */
+        .conclusion-container { text-align: center; max-width: 1000px; margin: 0 auto; }
+        .thank-you-title { font-size: 5rem; letter-spacing: -3px; font-weight: 800; background: linear-gradient(180deg, var(--primary), var(--accent)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 2rem; }
+        .team-box { background: var(--glass); backdrop-filter: blur(20px); border: 1px solid var(--border); padding: 3rem; border-radius: 40px; box-shadow: 0 30px 60px rgba(0,0,0,0.05); }
+        .student-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin-top: 1.5rem; }
+        .student-card { padding: 1rem; border-radius: 15px; background: rgba(255,255,255,0.4); border: 1px solid rgba(140, 136, 191, 0.1); font-size: 0.75rem; font-weight: 700; color: var(--primary); }
+        .supervisor-section { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--border); }
+        .supervisor-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 3px; color: var(--accent); font-weight: 800; margin-bottom: 0.5rem; display: block; }
+        .supervisor-name { font-family: 'Playfair Display', serif; font-size: 2.2rem; font-style: italic; color: var(--primary); opacity: 0.9; }
+
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+    <div id="progress"><div id="bar"></div></div>
+
+    <nav>
+        <div class="nav-header"><h2>SYSTEM FRAMEWORK</h2></div>
+        <div class="nav-links">
+            <a onclick="goTo('p1')" id="l-p1" class="active"><i class="fas fa-compass"></i> 01. INITIATION</a>
+            <a onclick="goTo('p2')" id="l-p2"><i class="fas fa-feather"></i> 02. BRIEFING</a>
+            <a onclick="goTo('p3')" id="l-p3"><i class="fas fa-bullseye"></i> 03. SCOPE</a>
+            <a onclick="goTo('p4')" id="l-p4"><i class="fas fa-recycle"></i> 04. SSDLC CYCLE</a>
+            <a onclick="goTo('psu')" id="l-psu"><i class="fas fa-cog"></i> 05. SETTING UP</a>
+            <a onclick="goTo('p5')" id="l-p5"><i class="fas fa-id-badge"></i> 06. AUTHENTICATION</a>
+            <a onclick="goTo('pkb')" id="l-pkb"><i class="fas fa-book"></i> 07. KNOWLEDGE BASE</a>
+            <a onclick="goTo('pws')" id="l-pws"><i class="fas fa-laptop-code"></i> 08. WORKSPACE</a>
+            <a onclick="goTo('p6')" id="l-p6"><i class="fas fa-gauge-high"></i> 09. DASHBOARD</a>
+            <a onclick="goTo('p7')" id="l-p7"><i class="fas fa-border-none"></i> 10. RISK MATRIX</a>
+            <a onclick="goTo('p8')" id="l-p8"><i class="fas fa-box-archive"></i> 11. ASSET LOG</a>
+            <a onclick="goTo('p9')" id="l-p9"><i class="fas fa-shield-halved"></i> 12. AUDIT LAB</a>
+            <a onclick="goTo('p10')" id="l-p10"><i class="fas fa-database"></i> 13. RISK REGISTER</a>
+            <a onclick="goTo('p11')" id="l-p11"><i class="fas fa-wand-magic-sparkles"></i> 14. APPLY CONTROL</a>
+            <a onclick="goTo('p12')" id="l-p12"><i class="fas fa-share-nodes"></i> 15. RELATIONSHIPS</a>
+            <a onclick="goTo('p13')" id="l-p13"><i class="fas fa-terminal"></i> 16. LOG ENGINE</a>
+            <a onclick="goTo('p14')" id="l-p14"><i class="fas fa-file-pdf"></i> 17. REPORTING</a>
+            <a onclick="goTo('p16')" id="l-p16"><i class="fas fa-triangle-exclamation"></i> 18. LIMITATIONS</a>
+            <a onclick="goTo('p15')" id="l-p15"><i class="fas fa-bolt"></i> 19. FUTURE WORK</a>
+            <a onclick="goTo('p17')" id="l-p17"><i class="fas fa-flag-checkered"></i> 20. CONCLUSION</a>
+        </div>
+    </nav>
+
+    <main id="scroller">
+        
+        <!-- P1: INITIATION -->
+        <section id="p1" onmousemove="handleParallax(event)">
+            <div class="orbital-container" id="orbital-root">
+                <div class="ring ring-1" data-depth="0.1"></div>
+                <div class="ring ring-2" data-depth="0.3"></div>
+                <div class="elegant-title" id="title-parallax" data-depth="0.2">
+                    <span class="top-word"></span>
+                    <h1>RISKY</h1>
+                    <span class="bottom-line">the risk assessment tool</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- P2: BRIEFING -->
+        <section id="p2">
+            <div class="badge">Problem Context</div>
+            <h2>Briefing</h2>
+            <div class="problem-grid">
+                <div class="problem-card"><i class="fas fa-lock-open"></i><h4>Accessibility Barriers</h4><p>Most existing risk assessment tools are locked behind expensive paywalls or require advanced expertise.</p></div>
+                <div class="problem-card"><i class="fas fa-hourglass-half"></i><h4>Manual Inefficiency</h4><p>Open-source tools lack automation, forcing users into manual, time-consuming spreadsheet methods.</p></div>
+                <div class="problem-card"><i class="fas fa-globe"></i><h4>Niche Tooling Gap</h4><p>Lack of simple, practical, and educational tools designed specifically for modern web application risks.</p></div>
+            </div>
+        </section>
+
+        <!-- P3: SCOPE -->
+        <section id="p3">
+            <div class="badge">Project Parameters</div>
+            <h2>Mission Scope</h2>
+            <div class="scope-intro-card"><p>Risky is a web-based risk assessment tool designed for web applications. The engine focuses on simplicity and practical security education.</p></div>
+            <div class="pillars-grid">
+                <div class="pillar-card"><i class="fas fa-graduation-cap"></i><h4>Accessibility</h4><p>Helping students and small organizations perform professional-grade assessments effortlessly.</p></div>
+                <div class="pillar-card"><i class="fas fa-brain"></i><h4>Intelligence</h4><p>Hybrid analysis engine delivering both Qualitative and Quantitative risk evaluations.</p></div>
+                <div class="pillar-card"><i class="fas fa-file-shield"></i><h4>Governance</h4><p>Streamlines compliance journeys by generating audit-ready, executive-level reports.</p></div>
+            </div>
+        </section>
+
+        <!-- P4: SSDLC -->
+        <section id="p4">
+            <div class="badge">Methodology</div>
+            <h2 style="text-align: center; margin-bottom: 2rem;">Secure SDLC Lifecycle</h2>
+            <div class="ssdlc-container">
+                <div class="orbit-path"></div>
+                <div class="core-hub">
+                    <i class="fas fa-shield-halved"></i>
+                    <span>SECURE SDLC</span>
+                </div>
+                <div class="phase-pod pod-1"><div class="pod-tag">Step 01</div><h4>Requirements</h4><p>> Initial Risk Assessment</p><i class="fas fa-clipboard-check"></i></div>
+                <div class="phase-pod pod-2"><div class="pod-tag">Step 02</div><h4>Design</h4><p>> Threat Modeling</p><i class="fas fa-pen-nib"></i></div>
+                <div class="phase-pod pod-3"><div class="pod-tag">Step 03</div><h4>Development</h4><p>> Static Analysis (SAST)</p><i class="fas fa-code-branch"></i></div>
+                <div class="phase-pod pod-4"><div class="pod-tag">Step 04</div><h4>Testing</h4><p>> Dynamic Analysis (DAST)</p><i class="fas fa-vial"></i></div>
+                <div class="phase-pod pod-5"><div class="pod-tag">Step 05</div><h4>Release</h4><p>> Final Security Audit</p><i class="fas fa-rocket"></i></div>
+                <div class="phase-pod pod-6"><div class="pod-tag">Step 06</div><h4>Maintenance</h4><p>> Operational Assurance</p><i class="fas fa-tools"></i></div>
+            </div>
+        </section>
+
+        <!-- PSU: SETUP -->
+        <section id="psu">
+            <div class="badge">System Architecture</div>
+            <h2>Setting Up</h2>
+            <div class="setup-grid">
+                <div class="setup-left-col">
+                    <div class="setup-visual-box">
+                        <div class="setup-visual-container">
+                            <div class="node-circle-setup">setup.py</div>
+                            <div class="dashed-line-container"><div class="line-particle"></div></div>
+                            <div class="file-icon-box"><span class="file-label" style="font-size: 0.65rem; font-weight: 800; color: var(--accent); font-family: 'Fira Code', monospace;">.env</span></div>
+                        </div>
+                    </div>
+                    <div class="video-console">
+                        <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                        <video controls muted><source src="setup.mp4"></video>
+                    </div>
+                </div>
+                <div class="req-list-box">
+                    <span class="badge" style="margin-bottom:1.5rem; border:none; background:var(--primary); color:white;">Prerequisites</span>
+                    <div class="req-item"><i class="fab fa-python"></i>Python (FastAPI)<div class="status-dot"></div></div>
+                    <div class="req-item"><i class="fas fa-database"></i>PostgreSQL<div class="status-dot"></div></div>
+                    <div class="req-item"><i class="fab fa-html5"></i>HTML5/CSS3<div class="status-dot"></div></div>
+                    <div class="req-item"><i class="fas fa-terminal"></i>Env Engine<div class="status-dot"></div></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- P5-P14: MODULE VIDEOS -->
+        <section id="p5">
+            <div class="badge">Module 01</div>
+            <h2>Authentication Flow</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="login.mp4"></video>
+                </div>
+                <div class="description-card"><h4>Overview</h4><p>Enforce controlled access using HTTPS and NIST SP 800-63B compliant policies. Protects all sensitive risk assessment data.</p></div>
+            </div>
+        </section>
+
+        <section id="pkb">
+            <div class="badge">Module 02</div>
+            <h2>Knowledge Base</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video id="kb-video-player" controls muted><source src="knowledgebase.mp4"></video>
+                </div>
+                <div class="description-card">
+                    <div class="kb-btn-container">
+                        <button class="kb-switch-btn" onclick="switchKBVideo('knowledgebase.mp4')"><i class="fas fa-virus-slash"></i> Vulnerabilities</button>
+                        <button class="kb-switch-btn" onclick="switchKBVideo('threats.mp4')"><i class="fas fa-skull-crossbones"></i> Threats</button>
+                    </div>
+                    <h4>Intelligence</h4><p id="kb-desc">Stores vulnerabilities (CWE/CVSS) and threats (STRIDE). Supports manual entry or automated CSV imports.</p>
+                </div>
+            </div>
+        </section>
+
+        <section id="pws">
+            <div class="badge">Module 03</div>
+            <h2>Workspace Orchestrator</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="workspace.mp4"></video>
+                </div>
+                <div class="description-card"><h4>Segmentation</h4><p>Isolated environments for separate projects. Ensures data segregation and multi-tenant management.</p></div>
+            </div>
+        </section>
+
+        <section id="p6">
+            <div class="badge">Module 04</div>
+            <h2>Central Dashboard</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="dashboard.mp4"></video></div>
+                <div class="description-card"><h4>Command Center</h4><p>Unified visibility into risk posture, severity trends, and mitigation status tracking in real-time.</p></div>
+            </div>
+        </section>
+
+        <section id="p7">
+            <div class="badge">Module 05</div>
+            <h2>Risk Matrix</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="matrix.mp4"></video></div>
+                <div class="description-card"><h4>Prioritization</h4><p>Dynamic 4x4 heatmap that automatically prioritizes remediations based on business impact and criticality.</p></div>
+            </div>
+        </section>
+
+        <section id="p8">
+            <div class="badge">Module 06</div>
+            <h2>Asset Inventory</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="inventory.mp4"></video></div>
+                <div class="description-card"><h4>Visibility</h4><p>A comprehensive centralized ledger for all organizational infrastructure and service endpoints.</p></div>
+            </div>
+        </section>
+
+        <section id="p9">
+            <div class="badge">Module 07</div>
+            <h2>Security Audit Lab</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="audit.mp4"></video></div>
+                <div class="description-card"><h4>Discovery</h4><p>Technical scanning engine designed for web headers and configuration drift identification.</p></div>
+            </div>
+        </section>
+
+        <section id="p10">
+            <div class="badge">Module 08</div>
+            <h2>Risk Register</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="register.mp4"></video></div>
+                <div class="description-card"><h4>Accountability</h4><p>Formal documentation of risk ownership, historical impact, and probability scores for governance.</p></div>
+            </div>
+        </section>
+
+        <section id="p11">
+            <div class="badge">Module 09</div>
+            <h2>Mitigation Engine</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="control.mp4"></video></div>
+                <div class="description-card"><h4>Control</h4><p>Apply NIST/ISO industry-standard controls to reduce risk and calculate residual levels.</p></div>
+            </div>
+        </section>
+
+        <section id="p12">
+            <div class="badge">Module 10</div>
+            <h2>Relationship Graph</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="diagram.mp4"></video></div>
+                <div class="description-card"><h4>Blast Radius</h4><p>Graph visualization of asset interdependencies. Predicts threat propagation paths.</p></div>
+            </div>
+        </section>
+
+        <section id="p13">
+            <div class="badge">Module 11</div>
+            <h2>Audit Log Engine</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="logging.mp4"></video></div>
+                <div class="description-card"><h4>Forensics</h4><p>High-precision forensic timestamps for administrative actions. Ensures an immutable audit trail.</p></div>
+            </div>
+        </section>
+
+        <section id="p14">
+            <div class="badge">Module 12</div>
+            <h2>Reporting Suite</h2>
+            <div class="split-layout">
+                <div class="video-console">
+                    <div class="video-controls-dots"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+                    <video controls muted><source src="reporting.mp4"></video></div>
+                <div class="description-card"><h4>Compliance</h4><p>Automated PDF generation for compliance and management reviews.</p></div>
+            </div>
+        </section>
+
+        <!-- P16: LIMITATIONS (PAGE 18) -->
+        <section id="p16">
+            <div class="badge">Development Phase</div>
+            <h2 style="text-align: center; margin-bottom: 2rem;">Limitations</h2>
+            
+            <div class="slider-wrapper">
+                <button class="nav-arrow arrow-prev" onclick="moveSlide(-1)"><i class="fas fa-chevron-left"></i></button>
+                <div class="slider-container">
+                    <div class="slider-track" id="sliderTrack">
+                        <div class="slide-item">
+                            <div class="slide-img"><img src="c1.jpg" alt=""></div>
+                            <div class="slide-content"><h4>Data Normalization</h4><p>Standardizing diverse risk formats into a single, unified engine seamlessly.</p></div>
+                        </div>
+                        <div class="slide-item">
+                            <div class="slide-img"><img src="c2.jpg" alt=""></div>
+                            <div class="slide-content"><h4>Real-time Graphing</h4><p>Optimizing relationship engine to render complex interdependencies without lag.</p></div>
+                        </div>
+                        <div class="slide-item">
+                            <div class="slide-img"><img src="c3.jpg" alt=""></div>
+                            <div class="slide-content"><h4>Threat Sync Integrity</h4><p>Ensuring automated CSV imports maintain strict data integrity and relation mapping.</p></div>
+                        </div>
+                        <div class="slide-item">
+                            <div class="slide-img"><img src="c4.jpg" alt=""></div>
+                            <div class="slide-content"><h4>Workspace Isolation</h4><p>Implementing logical multi-tenancy to ensure risk data segregation.</p></div>
+                        </div>
+                        <div class="slide-item">
+                            <div class="slide-img"><img src="c5.jpg" alt=""></div>
+                            <div class="slide-content"><h4>Compliance Mapping</h4><p>Developing dynamic logic to link technical vulnerabilities to regulatory controls.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <button class="nav-arrow arrow-next" onclick="moveSlide(1)"><i class="fas fa-chevron-right"></i></button>
+            </div>
+        </section>
+
+        <!-- P15: FUTURE WORK (PAGE 19) -->
+        <section id="p15">
+            <div class="badge">Vision & Roadmap</div>
+            <h2 style="text-align: center; margin-bottom: 2rem;">Future Work</h2>
+            
+            <div class="slider-wrapper">
+                <button class="nav-arrow arrow-prev" onclick="moveFutureSlide(-1)"><i class="fas fa-arrow-left"></i></button>
+                
+                <div class="slider-container" style="background: white;">
+                    <div class="slider-track" id="futureTrack">
+                        <!-- Future Card 1 -->
+                        <div class="slide-item">
+                            <div class="slide-icon-box"><i class="fas fa-brain"></i></div>
+                            <div class="slide-content">
+                                <h4>AI Risk Prediction</h4>
+                                <p>Leveraging machine learning models to analyze historical vulnerability trends and predict zero-day attack vectors before they occur.</p>
+                            </div>
+                        </div>
+                        <!-- Future Card 2 -->
+                        <div class="slide-item">
+                            <div class="slide-icon-box"><i class="fas fa-project-diagram"></i></div>
+                            <div class="slide-content">
+                                <h4>CI/CD Automation</h4>
+                                <p>Building direct plugins for GitHub Actions and Jenkins to trigger automatic risk assessments every time new code is committed.</p>
+                            </div>
+                        </div>
+                        <!-- Future Card 3 -->
+                        <div class="slide-item">
+                            <div class="slide-icon-box"><i class="fas fa-users-gear"></i></div>
+                            <div class="slide-content">
+                                <h4>Real-time Collab</h4>
+                                <p>Multi-user live editing with WebSocket integration, allowing entire security teams to work on a single risk register simultaneously.</p>
+                            </div>
+                        </div>
+                        <!-- Future Card 4 -->
+                        <div class="slide-item">
+                            <div class="slide-icon-box"><i class="fas fa-coins"></i></div>
+                            <div class="slide-content">
+                                <h4>Financial Modeling</h4>
+                                <p>Integrating FAIR-based quantitative analysis to calculate the precise dollar-value impact of specific security failures.</p>
+                            </div>
+                        </div>
+                        <!-- Future Card 5 -->
+                        <div class="slide-item">
+                            <div class="slide-icon-box"><i class="fas fa-shield-cat"></i></div>
+                            <div class="slide-content">
+                                <h4>Mobile Audit Suite</h4>
+                                <p>Developing a cross-platform mobile app for CISOs to track organizational risk posture and approve remediations from anywhere.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="nav-arrow arrow-next" onclick="moveFutureSlide(1)"><i class="fas fa-arrow-right"></i></button>
+            </div>
+        </section>
+        
+        <!-- P17: CONCLUSION -->
+        <section id="p17">
+            <div class="conclusion-container">
+                <h1 class="thank-you-title">Thank You</h1>
+                <div class="team-box">
+                    <span class="supervisor-label" style="margin-bottom: 2rem;">Project Contributors</span>
+                    <div class="student-grid">
+                        <div class="student-card">Student 1</div>
+                        <div class="student-card">Student 2</div>
+                        <div class="student-card">Student 3</div>
+                        <div class="student-card">Student 4</div>
+                        <div class="student-card">Student 5</div>
+                    </div>
+                    <div class="supervisor-section">
+                        <span class="supervisor-label">Supervised By</span>
+                        <h3 class="supervisor-name">Supervisor Name</h3>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const scroller = document.getElementById('scroller');
+        const sections = document.querySelectorAll('section');
+        const bar = document.getElementById('bar');
+
+        function goTo(id) {
+            const target = document.getElementById(id);
+            if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function switchKBVideo(videoSrc) {
+            const videoPlayer = document.getElementById('kb-video-player');
+            videoPlayer.src = videoSrc;
+            videoPlayer.load();
+            videoPlayer.play();
+        }
+
+        /* --- LIMITATIONS SLIDER (P16) --- */
+        let currentSlide = 0;
+        const totalSlides = 5;
+        function moveSlide(direction) {
+            currentSlide += direction;
+            if (currentSlide >= totalSlides) currentSlide = 0;
+            if (currentSlide < 0) currentSlide = totalSlides - 1;
+            const track = document.getElementById('sliderTrack');
+            track.style.transform = `translateX(-${currentSlide * 100}%)`;
+        }
+
+        /* --- FUTURE WORK SLIDER (P15) --- */
+        let currentFutureSlide = 0;
+        function moveFutureSlide(direction) {
+            currentFutureSlide += direction;
+            if (currentFutureSlide >= 5) currentFutureSlide = 0;
+            if (currentFutureSlide < 0) currentFutureSlide = 4;
+            const track = document.getElementById('futureTrack');
+            track.style.transform = `translateX(-${currentFutureSlide * 100}%)`;
+        }
+
+        function handleParallax(e) {
+            const root = document.getElementById('orbital-root');
+            if(!root) return;
+            const elements = root.querySelectorAll('.ring, .elegant-title');
+            const x = (e.clientX - window.innerWidth / 2) / 80;
+            const y = (e.clientY - window.innerHeight / 2) / 80;
+            elements.forEach(el => {
+                const depth = el.getAttribute('data-depth') || 0.1;
+                el.style.transform = `translate(${x * depth}px, ${y * depth}px)`;
+            });
+        }
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('is-visible');
+                    document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+                    const navLink = document.getElementById('l-' + entry.target.id);
+                    if(navLink) navLink.classList.add('active');
+                    const index = Array.from(sections).indexOf(entry.target);
+                    bar.style.width = ((index + 1) / sections.length * 100) + "%";
+                }
+            });
+        }, { threshold: 0.5 });
+        sections.forEach(s => observer.observe(s));
+
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function initCanvas() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            particles = [];
+            for(let i=0; i<70; i++) particles.push({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, s: Math.random()*1.8, v: Math.random()*0.3 });
+        }
+        function draw() {
+            ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle = '#8c88bf';
+            particles.forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI*2); ctx.fill(); p.y -= p.v; if(p.y < 0) p.y = canvas.height; });
+            requestAnimationFrame(draw);
+        }
+        window.addEventListener('resize', initCanvas); initCanvas(); draw();
+    </script>
+</body>
+</html>
